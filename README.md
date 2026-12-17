@@ -1,29 +1,35 @@
-# AI 기반 열기관 효율 예측 및 최적 운전 조건 탐색
+# 스털링 엔진 열효율 예측·개선 추천 AI
 
-## 실행 (PC, Python 3.10 이상)
-    pip install -r requirements.txt
-    streamlit run app.py
+입력: 고온·저온 온도(또는 온도 차이), 부품 재료 6종, 작동 유체, 평균 봉입 압력, RPM
+출력: AI 예측 열효율, 그렇게 나온 이유, 효율을 높이는 방안
 
-웹 화면 없이 확인하려면
-    python model.py        # 성능, 변수 중요도
-    python optimizer.py    # 최적 조건 탐색
-    python experiments.py  # 실험 그래프를 results 폴더에 저장
+## 배포 (GitHub + Streamlit Community Cloud)
+1. GitHub 새 저장소 맨 위에 아래 파일을 모두 업로드
+   app.py, model.py, advisor.py, physics.py, requirements.txt, README.md
+2. share.streamlit.io 에서 Create app, Main file path는 app.py
+
+## PC에서 실행
+    python -m pip install -r requirements.txt
+    python -m streamlit run app.py
 
 ## 파일
-- data_generator.py : 카르노 효율, 에너지 보존, 가상 데이터 3000개
-- model.py          : 랜덤 포레스트 (AI 단독 / 물리+AI 결합), 80:20 평가
-- optimizer.py      : 부하율, 회전 속도 격자 탐색
-- experiments.py    : 탐구 실험 1~3 그래프
-- app.py            : 웹 화면
+- physics.py : 스털링 사이클 식, 손실 모델, 재료·기체 값, 가상 데이터
+- model.py   : AI 학습 (카르노 효율 대비 비율을 학습)
+- advisor.py : 이유 설명, 개선 방안 추천
+- app.py     : 화면
 
-## 처음 설계안에서 바꾼 점
-1. 최적화에서 온도를 고정. 온도까지 탐색하면 답이 항상 TH 최대, TC 최소.
-2. '물리+AI 결합' 모델을 추가해 원래 모델과 비교.
-3. model.py에서 학습을 두 번 하던 부분 제거.
+## 핵심 식 (재생기가 불완전한 스털링 사이클)
+    효율 = (TH-TC) / (TH + (1-열회수율) x (Cv/R) x (TH-TC) / ln(압축비))
+열회수율 100%면 카르노 효율과 같다. 압축비는 1.5로 고정.
+
+## 손실 크기 보정
+NASA GPU-3 시험(https://www.osti.gov/biblio/6321358)
+6.9 MPa, 1500 rpm, 가열기 677 ℃에서 헬륨 21.3%, 수소 26.4%에 두 상수를 맞췄다.
+저온 288 K, 재료 구성은 가정이다.
+`python physics.py`로 기준 조건의 값을 확인할 수 있다.
 
 ## 보고서에 꼭 적을 한계
-- 학습 데이터는 직접 정한 손실 공식으로 만든 가상 데이터이다.
-  따라서 성능 수치는 그 공식을 얼마나 잘 배웠는지를 뜻한다.
-- 최적 부하율 72%, 3000 rpm은 발견한 결과가 아니라 가정한 값이다.
-- '물리+AI 결합'이 유리한 것은 데이터를 '카르노 효율 x 손실 계수'로
-  만들었기 때문이기도 하다. 실제 기관에서는 따로 검증해야 한다.
+- 측정값 2개에 맞춘 것은 '보정'이지 '검증'이 아니다.
+- 재료 값, 손실 식, 부품 내열 한계는 직접 정한 가정값이다.
+- AI의 오차와 R²는 가상 데이터에 대한 값이다.
+- 출력(W), 비용, 압축비 변화는 다루지 않는다.
